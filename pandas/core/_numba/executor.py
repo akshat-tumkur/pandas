@@ -21,7 +21,7 @@ from pandas.core.util.numba_ import jit_user_function
 @functools.cache
 def generate_apply_looper(
     func: Callable[..., Any], nogil: bool = True, parallel: bool = False
-) -> Callable[..., np.ndarray]:
+) -> Callable[..., tuple[np.ndarray, bool]]:
     if TYPE_CHECKING:
         import numba
     else:
@@ -29,7 +29,7 @@ def generate_apply_looper(
     nb_compat_func = jit_user_function(func)
 
     @numba.jit(nogil=nogil, parallel=parallel)
-    def nb_looper(values: np.ndarray, axis: int, *args: Any) -> np.ndarray:
+    def nb_looper(values: np.ndarray, axis: int, *args: Any) -> tuple[np.ndarray, bool]:
         # Operate on the first row/col in order to get
         # the output shape
         if axis == 0:
@@ -38,11 +38,11 @@ def generate_apply_looper(
         else:
             first_elem = values[0]
             dim0 = values.shape[0]
-        res0 = nb_compat_func(first_elem, *args)
+        res0 = np.asarray(nb_compat_func(first_elem, *args))
         # Use np.asarray to get shape for
         # https://github.com/numba/numba/issues/4202#issuecomment-1185981507
         # Use tuple concatenation; numba doesn't support tuple unpacking syntax
-        buf_shape = (dim0,) + np.atleast_1d(np.asarray(res0)).shape  # noqa: RUF005
+        buf_shape = (dim0,) + np.atleast_1d(res0).shape  # noqa: RUF005
         if axis == 0:
             buf_shape = buf_shape[::-1]
         buff = np.empty(buf_shape)
@@ -55,7 +55,7 @@ def generate_apply_looper(
             buff[:, 0] = res0
             for j in numba.prange(1, values.shape[1]):
                 buff[:, j] = nb_compat_func(values[:, j], *args)
-        return buff
+        return buff, res0.ndim == 0
 
     return nb_looper
 

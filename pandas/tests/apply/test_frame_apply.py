@@ -455,6 +455,31 @@ def test_apply_raw_float_frame_no_reduction(float_frame, engine):
     tm.assert_frame_equal(result, expected)
 
 
+@pytest.mark.single_cpu
+@pytest.mark.parametrize("axis", [0, 1])
+@pytest.mark.parametrize("shape", [(3, 1), (1, 3), (1, 1)])
+@pytest.mark.parametrize(
+    "func", [lambda x: x, lambda x: x.sum()], ids=["array", "scalar"]
+)
+def test_raw_apply_singleton_dimensions(shape, func, axis):
+    # GH#60297
+    pytest.importorskip("numba")
+    df = pd.DataFrame(np.arange(np.prod(shape), dtype=float).reshape(shape))
+    result = df.apply(func, raw=True, axis=axis, engine="numba")
+    expected = df.apply(func, raw=True, axis=axis, engine="python")
+    tm.assert_equal(result, expected)
+
+
+@pytest.mark.single_cpu
+@pytest.mark.parametrize("axis", [0, 1])
+def test_raw_apply_numba_length_one_reduction(axis):
+    pytest.importorskip("numba")
+    df = pd.DataFrame([[1.0, 2.0], [3.0, 4.0]])
+    result = df.apply(lambda x: x[:1], axis=axis, raw=True, engine="numba")
+    expected = df.iloc[0, :] if axis == 0 else df.iloc[:, 0]
+    tm.assert_series_equal(result, expected.rename(None))
+
+
 @pytest.mark.parametrize("axis", [0, 1])
 def test_apply_raw_mixed_type_frame(axis, engine):
     if engine == "numba":

@@ -1317,9 +1317,12 @@ class FrameApply(NDFrameApply):
                 self.func,  # type: ignore[arg-type]
                 **get_jit_arguments(engine_kwargs),
             )
-            result = nb_looper(self.values, self.axis, *args)
-            # If we made the result 2-D, squeeze it back to 1-D
-            result = np.squeeze(result)
+            result, is_scalar = nb_looper(self.values, self.axis, *args)
+            if is_scalar:
+                result = result.ravel()
+            elif result.shape != self.obj.shape:
+                # Retain the existing handling of arrays that change shape.
+                result = np.squeeze(result)
         else:
             func = cast("Callable[..., Any]", self.func)
             values = self.values.T if self.axis == 0 else self.values
