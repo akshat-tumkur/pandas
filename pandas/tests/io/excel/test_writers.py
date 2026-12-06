@@ -903,6 +903,18 @@ class TestExcelWriter:
         df1 = pd.read_excel(tmp_excel, index_col=[0, 1])
         tm.assert_frame_equal(df, df1)
 
+    def test_to_excel_empty_column_header(self, tmp_path, merge_cells):
+        # GH#45865
+        openpyxl = pytest.importorskip("openpyxl")
+        columns = pd.MultiIndex.from_tuples([("A", 1), ("A", 2), ("", 1)])
+        df = pd.DataFrame([[0, 1, 2]], columns=columns)
+        path = tmp_path / "headers.xlsx"
+        df.to_excel(path, engine="openpyxl", merge_cells=merge_cells)
+
+        with contextlib.closing(openpyxl.load_workbook(path)) as workbook:
+            merged = {str(area) for area in workbook.active.merged_cells.ranges}
+        assert merged == ({"B1:C1"} if merge_cells else set())
+
     def test_to_excel_multiindex_nan_column_label(self, merge_cells, tmp_excel):
         # GH#62340 NaN column label was written as the last value of the level
         columns = pd.MultiIndex.from_arrays([["x", "y", "z"], [1, np.nan, 2]])

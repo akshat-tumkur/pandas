@@ -16,6 +16,7 @@ import warnings
 
 import numpy as np
 
+from pandas._libs import lib
 from pandas._libs.lib import is_list_like
 from pandas.util._exceptions import find_stack_level
 
@@ -673,8 +674,10 @@ class ExcelFormatter:
 
         columns = self.columns
         merge_columns = self.merge_cells in {True, "columns"}
-        level_strs = columns._format_multi(sparsify=merge_columns, include_names=False)
-        level_lengths = get_level_lengths(level_strs)
+        level_strs = columns._format_multi(
+            sparsify=lib.no_default if merge_columns else False, include_names=False
+        )
+        level_lengths = get_level_lengths(level_strs, sentinel=lib.no_default)
         coloffset = 0
         lnum = 0
 
